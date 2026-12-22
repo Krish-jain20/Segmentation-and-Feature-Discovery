@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --page: #f3f5f6;
+  --raised: #ffffff;
+  --ink: #14181d;
+  --ink-2: #4a545e;
+  --red: #c8102e;
+  --on-red: #ffffff;
+  --blue: #1d4f91;
+  --rule: color-mix(in srgb, var(--ink) 8%, transparent);
+  --stage: #14181d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101418;
+    --raised: #181d22;
+    --ink: #edf0f2;
+    --ink-2: #a5afb8;
+    --red: #ff6b7a;
+    --on-red: #14181d;
+    --blue: #8db4ea;
+    --stage: #090c0f;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-red: var(--red);
+  --color-on-red: var(--on-red);
+  --color-blue: var(--blue);
+  --color-rule: var(--rule);
+  --color-stage: var(--stage);
+  --font-display: var(--font-funnel-display), system-ui, sans-serif;
+  --font-sans: var(--font-funnel-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --ease-post: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html { scroll-padding-top: 1rem; }
+  html, body { overflow-x: clip; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 500; text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+}
+
+@utility shell {
+  width: 100%;
+  max-width: 1288px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 24px);
+}
+
+/* Headline words rise into place on load. Pure CSS, so they never wait for scripts. */
+.word-drop {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.12em 0.06em 0.2em;
+  margin: -0.12em -0.06em -0.2em;
+  vertical-align: top;
+}
+.word-drop > span { display: inline-block; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .word-drop > span {
+    animation: word-drop 0.8s var(--ease-post) both;
+    animation-delay: calc(var(--i) * 45ms);
+  }
+  @keyframes word-drop {
+    from { transform: translateY(115%) rotate(4deg); }
+  }
+}
+
+/* The hundred envelopes in the problem section */
+.deal.waiting .envelope { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .deal.play .envelope { animation: deal 0.5s var(--ease-post) both; animation-delay: calc(var(--i) * 9ms); }
+  .deal.play .letter { animation: letter 0.6s var(--ease-post) both; animation-delay: calc(1s + var(--i) * 4ms); }
+  @keyframes deal {
+    from { opacity: 0; transform: translate(-60px, -46px) rotate(-18deg); }
+  }
+  @keyframes letter {
+    from { transform: translateY(28px); }
+  }
+
+  /* Scenes that play when they are reached. See useStage. */
+  .scene .fx {
+    transition: transform 0.75s var(--ease-post) var(--delay, 0ms), opacity 0.5s var(--ease-post) var(--delay, 0ms);
+  }
+  .scene .fx-draw {
+    stroke-dasharray: 1;
+    transition: stroke-dashoffset 0.4s var(--ease-post) var(--delay, 300ms);
+  }
+  .scene[data-stage="off"] .fx { transform: var(--from) !important; opacity: var(--from-opacity); transition: none; }
+  .scene[data-stage="off"] .fx-draw { stroke-dashoffset: 1; transition: none; }
+
+  /* New segments arrive, and their dots fall from the base rate to where each group really sits. */
+  .arrive { animation: arrive 0.5s var(--ease-post) var(--delay, 0ms) backwards; }
+  .fall { animation: fall 0.9s var(--ease-post) calc(var(--delay) + 0.15s) backwards; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(24px); } }
+  @keyframes fall { from { transform: translateX(var(--base)); } }
+
+  /* Scroll-linked entrances. Browsers without support simply show the finished state. */
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    @keyframes rise {
+      from { transform: translateY(56px); }
+    }
+    .words { view-timeline: --words block; }
+    .words > span > span {
+      display: inline-block;
+      animation: word-settle linear both;
+      animation-timeline: --words;
+      animation-range: entry calc(var(--i) * 3%) cover calc(11% + var(--i) * 0.6%);
+    }
+    @keyframes word-settle {
+      from { transform: translateY(0.6em) rotate(5deg); }
+    }
+  }
+}

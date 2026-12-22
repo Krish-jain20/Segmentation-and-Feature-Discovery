@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Segment discovery demo</title>
+<meta name="claude:search" content="Interactive portfolio demo of an AI agent skill that finds customer segments unlikely to respond to a mailing, then audits its own results. Visitors choose a fault to plant, run the pipeline on made-up records in the browser, and watch twelve reviewer checks approve or reject the run. Dark plum page with a rose dot chart. Also a subgroup discovery explainer or quality gate demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--up:#271830;--line:#4a3654;--ink:#fff;--soft:#cfc0d8;--rose:#ff8fa3;--dusk:#a48fbf}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(16px,calc((100% - 1240px)/2),4vw)}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,52px);max-width:19ch}h2{font-size:clamp(28px,3.8vw,42px);max-width:24ch}h3{font-size:21px;font-weight:400}
+p{max-width:66ch;margin:14px 0 0;color:var(--soft)}a{color:var(--rose)}
+pre,.scroll{overflow-x:auto}code,pre{font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}code{overflow-wrap:anywhere}
+button{font:500 16px Inter,sans-serif;min-height:44px;padding:8px 20px;border-radius:22px;border:1px solid var(--dusk);background:none;color:var(--ink);cursor:pointer}
+button.main{background:var(--rose);border-color:var(--rose);color:#1a0f1f}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-top:1px solid var(--line)}th{font-weight:500;color:var(--dusk);font-size:14px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em}.stack td::before{content:attr(data-l);float:left;width:7.5em;margin-left:-7.5em;color:var(--dusk);font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+nav{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding-block:14px;border-bottom:1px solid var(--line)}
+nav b{font-weight:500;margin-right:auto}nav a{color:var(--soft);text-decoration:none;padding:8px 0}
+#demo{padding-top:clamp(24px,3vw,44px)}
+fieldset{border:0;padding:0;margin:24px 0 0}legend{padding:0;margin-bottom:10px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chips span{display:block;padding:10px 16px;border:1px solid var(--line);border-radius:22px;background:var(--up)}
+.chips input:checked+span{background:var(--ink);color:#1a0f1f;border-color:var(--ink)}.chips input:focus-visible+span{outline:3px solid var(--rose);outline-offset:3px}
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+#why{margin-top:12px;min-height:3.1em}
+.stages{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px}
+.stages li{background:var(--up);padding:10px 14px;border-top:3px solid var(--line);font-size:14px;color:var(--soft)}
+.stages b{display:block;color:var(--ink);font-weight:500;font-size:16px}.stages .done{border-color:var(--rose)}.stages .now{border-color:var(--ink)}
+.out{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:32px}
+@media(max-width:900px){.out{grid-template-columns:minmax(0,1fr)}}
+.seg{padding:12px 0;border-top:1px solid var(--line)}.seg p{margin:0;color:var(--ink);max-width:none}.seg small{font-size:14px;color:var(--soft)}
+.track{position:relative;height:26px;margin-top:4px}.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:2px;background:var(--line)}
+.track i{position:absolute;top:6px;width:14px;height:14px;border-radius:50%;margin-left:-7px;background:var(--dusk);opacity:.9}.track i.o{background:var(--rose);width:20px;height:20px;top:3px;margin-left:-10px}
+.track u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.key{font-size:14px;margin:8px 0 14px}
+#verdict{font:300 clamp(28px,3.4vw,40px)/1.1 "Inter Tight",sans-serif;margin:0;color:var(--ink)}
+#verdict.bad{color:var(--rose)}
+.chk{list-style:none;margin:18px 0 0;padding:0}.chk li{border-top:1px solid var(--line);padding:9px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px}
+.chk em{font-style:normal;font-weight:600;font-size:14px;color:var(--dusk);padding-top:2px}.chk .fail em{color:#1a0f1f;background:var(--rose);border-radius:4px;text-align:center;align-self:start;padding:1px 0}.chk .flag em{color:var(--ink)}
+.chk small{display:block;font-size:14px;color:var(--soft)}
+.sign{display:flex;gap:12px;align-items:center;margin-top:14px;min-height:44px;cursor:pointer}.sign input{width:22px;height:22px;accent-color:#ff8fa3;flex:none}
+</style>
+<nav class="band" aria-label="Main" style="padding-block:10px"><b>Krish Jain</b><a href="#problem">Problem</a><a href="#how">How it works</a><a href="#tests">Tests</a><a href="#limits">Limits</a></nav>
+<section class="band" id="demo">
+<h1>An AI analyst that has to pass its own audit</h1>
+<p>It finds groups of people who rarely reply to a mailing, so a company can stop writing to them. Then a separate reviewer tries to prove the finding wrong. Plant a mistake and see if it gets caught.</p>
+<fieldset><legend>What should go wrong?</legend><div class="chips" id="chips"></div></fieldset>
+<p id="why" aria-live="polite"></p>
+<div class="go"><button class="main" id="run">Run the pipeline</button><button id="seed">Use new random data</button></div>
+<ol class="stages" id="stages"></ol>
+<div class="out">
+<div><h3 id="segt">Segments found</h3><p class="key" id="key"></p><div id="segs"></div></div>
+<div><p id="verdict" aria-live="polite"></p><p id="vsub" style="margin-top:8px"></p><div class="go"><button class="main" id="fix" hidden></button></div>
+<label class="sign"><input type="checkbox" id="signed"><span>A person has signed off the fair-lending review</span></label>
+<ul class="chk" id="chk"></ul></div>
+</div>
+<div style="margin-top:36px"><h3>Run memory</h3><p>The skill reads its past runs before starting, so it can say what changed. This is the log for your visit.</p><div style="margin-top:14px"><table class="stack"><thead><tr><th>Run</th><th>Planted fault</th><th>Base rate</th><th>Best lift</th><th>Against last run</th><th>Verdict</th></tr></thead><tbody id="log"></tbody></table></div></div>
+</section>
+
+<style>
+.rose{background:var(--rose);color:#1a0f1f}.rose p{color:#3a1a2b}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px clamp(24px,5vw,72px);align-items:start}
+</style>
+<section class="band rose" id="problem"><div class="two">
+<h2>Most mail goes to people who will never answer</h2>
+<div><p style="margin-top:0">In direct mail, only a few people in every hundred reply, and often far fewer. Every letter to someone who won't is wasted money.</p>
+<p>Analysts look for groups worth skipping by hand: explore the data, guess a rule, test it, repeat. That is slow, it misses combinations of traits, and one bad column can quietly ruin the answer.</p>
+<p>The skill does that search from a plain-English request. A good segment has a rule you can read, a response rate well below normal, enough people to matter, and the same behaviour in every mailing.</p></div>
+</div></section>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:32px clamp(20px,3vw,44px);margin:32px 0 0;padding:0;list-style:none}
+.flow li{border-top:2px solid var(--rose);padding-top:14px}.flow p{margin-top:8px}.flow code{color:var(--dusk);display:block;margin-top:8px}
+pre{background:var(--up);padding:20px;margin:16px 0 0;border-radius:6px}
+</style>
+<section class="band" id="how">
+<h2>Claude plans and explains. Code does the maths.</h2>
+<p>The skill is a set of written instructions for Claude Code plus small Python tools. The agent never makes up a statistic: every number is read from a file that a tool wrote.</p>
+<ol class="flow">
+<li><h3>Write the run spec</h3><p>Claude inspects the data and dictionary, then proposes the outcome, the columns to use and the ones to ban. A person confirms.</p><code>config.json</code></li>
+<li><h3>Cut on one trait</h3><p>Shallow decision trees find where each trait splits the population. This sets the base rate and shows how weak single traits are.</p><code>tree_cuts.py, scikit-learn</code></li>
+<li><h3>Search combinations</h3><p>A beam search tests rules of up to three conditions and ranks them by how far they sit from the base rate, weighted by size.</p><code>subgroup_search.py, pysubgroup</code></li>
+<li><h3>Check every mailing</h3><p>Each top rule is measured again in each mailing wave. It passes only if it stays below the base rate in all of them.</p><code>stability.py</code></li>
+<li><h3>Ask what drives it</h3><p>A boosted model and SHAP values rank which traits move the outcome, to see whether the rules make sense.</p><code>drivers.py, SHAP</code></li>
+<li><h3>Review independently</h3><p>A second skill audits the files without re-running anything, and returns approve, approve with changes, or reject.</p><code>segment-discovery-reviewer</code></li>
+</ol>
+<div class="two" style="margin-top:48px"><div><h3>A new dataset needs a new spec, not new code</h3><p>Nothing about a particular company or file lives in the tools. The same pipeline can look for churn, fraud or best prospects by changing the outcome and the direction.</p><p>After each run the results go into a memory file and a changelog. Older outputs are archived before anything is overwritten.</p></div>
+<pre tabindex="0" aria-label="Example run spec">{
+  "target": { "from_notnull": "APPLICATION_ID" },
+  "direction": "suppression",
+  "exclude_columns": ["APPLICATION_STATUS"],
+  "time_column": "MAIL_DATE",
+  "missing_sentinels": [997, 998, 999],
+  "min_segment_pct": 1.0
+}</pre></div>
+</section>
+
+<section class="band" id="tests" style="background:var(--up)">
+<h2>Twelve tests stand between a result and a decision</h2>
+<p>These are the checks the demo runs above. Eleven are adapted from the reviewer skill. The chance test was added for this demo.</p>
+<table class="stack" style="margin-top:24px"><thead><tr><th>Test</th><th>Mistake it catches</th><th>How the demo decides</th></tr></thead><tbody id="tt"></tbody></table>
+</section>
+
+<section class="band" id="limits"><div class="two"><h2>What this demo is, and isn't</h2><div>
+<p style="margin-top:0">All 60,000 records are made up in your browser. Two low-response groups are planted on purpose, so there is a right answer to find. No client name, data or result appears here.</p>
+<p>The page is a JavaScript version of the Python pipeline, and no AI model runs in it. It uses equal-sized bands in place of decision trees, checks every combination in place of a beam search, and gets exact SHAP values from a simpler additive model in place of boosted trees.</p>
+<p>In the original, the reviewer is Claude following written instructions. Here its checks are fixed rules. The chance test can still be fooled by about one patternless dataset in twenty. Nothing here replaces a compliance team or a live test that keeps mailing a small control group.</p>
+</div></div></section>
+<footer class="band" style="border-top:1px solid var(--line);padding-block:28px"><p style="margin:0">A personal portfolio demo by Krish Jain, based on work from an AI engineering internship at Zenon Analytics, June to July 2026. Not an official company page.</p><p><a href="https://github.com/Krish-jain20">GitHub</a> &nbsp; <a href="https://linkedin.com/in/krish-jain-a44477284">LinkedIn</a></p></footer>
+
+<script>
+/*ENGINE*/
+const N=60000,CODES=[997,998,999],WAVES=['January','February','March'];
+const FE=[['score','Credit score'],['income','Income ($k)'],['balance','Total balance ($k)'],['cards','Card balance ($k)'],['open','Open accounts'],['age','Oldest account (months)'],['inq','Recent enquiries',1],['late','Late payments',1],['util','Card use (%)'],['newacc','New accounts',1]];
+const VALID={score:850,util:100,age:600,open:60,inq:2,late:2,newacc:2};
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeData(seed,fault){
+  const r=rng(seed),g=()=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(6.283185*r()),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const X={},y=new Uint8Array(N),w=new Uint8Array(N);for(const f of FE)X[f[0]]=new Float64Array(N);
+  for(let i=0;i<N;i++){
+    const z=g(),v={score:Math.round(cl(680+58*z,450,850)),income:Math.round(cl(Math.exp(4.35+.6*g()+.12*z),15,800)),balance:Math.round(cl(Math.exp(3.8+.9*g()),1,2000)),cards:Math.round(cl(Math.exp(1.9+.9*g()),0,400)),open:Math.round(cl(17+8*g(),1,60)),age:Math.round(cl(175+75*g(),6,520)),inq:r()<.68?0:r()<.7?1:2,late:r()<.78+.07*cl(z,-2,2)?0:r()<.7?1:2,util:Math.round(cl(42+25*g()-4*z,0,100)),newacc:r()<.6?0:r()<.7?1:2};
+    w[i]=i%3;
+    let p=.034;
+    if(fault==='noise')p=.03;
+    else{
+      if(v.util>=20&&v.util<48&&v.late===0)p=.02;
+      if(v.score>=662&&v.score<698&&v.inq===0)p=fault==='unstable'?(w[i]===2?.045:.001):.009;
+    }
+    y[i]=r()<p?1:0;
+    for(const f of FE){const k=f[0];X[k][i]=r()<.06?(fault==='codes'&&(k==='util'||k==='age')?CODES[r()*3|0]:NaN):v[k]}
+  }
+  const feats=FE.map(f=>({k:f[0],n:f[1],d:f[2]}));
+  if(fault==='leak'){X.status=Float64Array.from(y);feats.push({k:'status',n:'Application status',d:1})}
+  if(fault==='copies')for(const c of['b','c']){const k='score_'+c;X[k]=X.score.map(v=>v+Math.round(3*g()));feats.push({k,n:'Credit score, bureau '+c.toUpperCase(),d:1&&0})}
+  return{X,y,w,feats}
+}
+// bin each column: five equal-sized bands, or one band per value
+function encode(D){
+  D.B=D.feats.map(f=>{const x=D.X[f.k];
+    if(f.d){const m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=x[i]===x[i]?x[i]+1:0;return{m,L:[0,1,2].map(v=>v===0&&f.k!=='status'?'No '+f.n.toLowerCase():f.n+(v===2?' 2+':' '+v))}}
+    const s=x.filter(v=>v===v).sort(),q=[.2,.4,.6,.8].map(p=>s[p*s.length|0]),m=new Uint8Array(N);
+    for(let i=0;i<N;i++){const v=x[i];m[i]=v===v?1+(v>=q[0])+(v>=q[1])+(v>=q[2])+(v>=q[3]):0}
+    const hi=s[s.length-1];
+    return{m,L:[`${f.n} under ${q[0]}`,...[0,1,2].map(j=>`${f.n} ${q[j]} to ${q[j+1]}`),`${f.n} ${q[3]} to ${hi}`]}});
+  const F=D.B.length,C=[];
+  for(let a=0;a<F;a++){C.push([a]);for(let b=a+1;b<F;b++){C.push([a,b]);for(let c=b+1;c<F;c++)C.push([a,b,c])}}
+  D.C=C;D.size=count(D,null)
+}
+// 6x6x6 cube per combination; code 0 means missing and never forms a rule
+function count(D,rows){const{B,C}=D,T=new Int32Array(C.length*216),n=rows?rows.length:N;
+  C.forEach((c,j)=>{const o=j*216,a=B[c[0]].m,b=c[1]===undefined?null:B[c[1]].m,d=c[2]===undefined?null:B[c[2]].m;
+    for(let t=0;t<n;t++){const i=rows?rows[t]:t;T[o+a[i]*36+(b?b[i]*6:0)+(d?d[i]:0)]++}});return T}
+function each(D,fn){D.C.forEach((c,j)=>{for(let a=1;a<6;a++)for(let b=c.length>1?1:0;b<(c.length>1?6:1);b++)for(let d=c.length>2?1:0;d<(c.length>2?6:1);d++)fn(j*216+a*36+b*6+d,c,[a,b,d])})}
+function posRows(y){const p=[];for(let i=0;i<N;i++)if(y[i])p.push(i);return p}
+function search(D,rows,k){const T=count(D,rows),b=rows.length/N,out=[];let best=0;
+  each(D,(t,c,v)=>{const s=D.size[t];if(s<N*.01)return;const q=(s*b-T[t])/N;if(q>best)best=q;if(k)out.push({q,s,r:T[t],c,v})});
+  if(!k)return best;
+  out.sort((a,b)=>b.q-a.q);return{tested:out.length,best,top:out.slice(0,k)}}
+function member(D,g){const M=g.c.map(f=>D.B[f].m);return i=>{for(let j=0;j<M.length;j++)if(M[j][i]!==g.v[j])return false;return true}}
+function corr(a,b){let n=0,x=0,y=0,xx=0,yy=0,xy=0;for(let i=0;i<N;i+=5){const p=a[i],q=b[i];if(p===p&&q===q){n++;x+=p;y+=q;xx+=p*p;yy+=q*q;xy+=p*q}}return(n*xy-x*y)/Math.sqrt((n*xx-x*x)*(n*yy-y*y))}
+const S={
+ spec(R){R.D=makeData(R.seed,R.fault);encode(R.D);R.pos=posRows(R.D.y);R.bau=R.pos.length/N;return`${R.D.feats.length} traits, ${N.toLocaleString('en')} people`},
+ cuts(R){let m=null;const T=count(R.D,R.pos);each(R.D,(t,c,v)=>{if(c.length>1||R.D.size[t]<N*.01)return;const l=T[t]/R.D.size[t]/R.bau;if(!m||l<m.l)m={l,c,v}});R.v0=m;return`best alone: ${m.l.toFixed(2)}× base rate`},
+ combos(R){const o=search(R.D,R.pos,25);R.tested=o.tested;R.best=o.best;R.all=o.top.map(g=>({...g,rate:g.r/g.s,lift:g.r/g.s/R.bau,name:g.c.map((f,j)=>R.D.B[f].L[g.v[j]-1]).join(', ')})).sort((a,b)=>a.lift-b.lift);return`${o.tested.toLocaleString('en')} rules tested`},
+ waves(R){const{w,y}=R.D;for(const g of R.all){const is=member(R.D,g),n=[0,0,0],p=[0,0,0];for(let i=0;i<N;i++)if(is(i)){n[w[i]]++;p[w[i]]+=y[i]}g.w=n.map((x,j)=>p[j]/x);g.ok=g.w.every(x=>x<R.bau)}
+   R.dropped=R.drop?R.all.filter(g=>!g.ok).length:0;R.segs=(R.drop?R.all.filter(g=>g.ok):R.all).slice(0,6);return`${R.segs.filter(g=>g.ok).length} of ${R.segs.length} hold`},
+ drivers(R){const T=count(R.D,R.pos),P=R.pos.length;R.drv=R.D.feats.map((f,a)=>{const j=R.D.C.findIndex(c=>c.length===1&&c[0]===a);let m=0,n=0,L=[];for(let v=1;v<6;v++){const s=R.D.size[j*216+v*36];if(s){const l=Math.log(((T[j*216+v*36]+.5)/P)/((s-T[j*216+v*36]+.5)/(N-P)));L.push([s,l]);m+=s*l;n+=s}}m/=n;return{a,n:f.n,s:L.reduce((t,[s,l])=>t+s*Math.abs(l-m),0)/n}}).sort((a,b)=>b.s-a.s);return`top: ${R.drv[0].n.toLowerCase()}`},
+ review(R){
+  const D=R.D,g=R.segs,pc=x=>(100*x).toFixed(2)+'%',top=g[0];
+  // the written report is a separate artifact, so it can disagree with the tables
+  R.rep=top&&{rate:top.rate,lift:R.fault==='typo'?top.lift/2:top.lift};
+  const c=[],add=(id,ok,sev,ev)=>c.push({id,ok,sev,ev});
+  let sum=0;for(let i=0;i<N;i++)sum+=D.y[i];
+  add('base',sum/N===R.bau,'b',`${sum.toLocaleString('en')} replies from ${N.toLocaleString('en')} people is ${pc(R.bau)} in every table.`);
+  const T=count(D,R.pos),leak=D.feats.filter((f,a)=>{const j=D.C.findIndex(c=>c.length===1&&c[0]===a);for(let v=1;v<6;v++){const s=D.size[j*216+v*36];if(s>100&&T[j*216+v*36]/s>.9)return true}});
+  add('leak',!leak.length,'b',leak.length?`"${leak[0].n}" predicts the reply almost perfectly. It is only known afterwards.`:'No trait predicts the reply suspiciously well.');
+  const bad=D.feats.filter(f=>VALID[f.k]&&D.X[f.k].some(v=>v>VALID[f.k]));
+  add('codes',!bad.length,'b',bad.length?`${bad.map(f=>f.n).join(' and ')} contain 997 to 999. Those codes mean "missing".`:'Every value is inside its allowed range.');
+  const dup=[];for(let a=0;a<D.feats.length;a++)for(let b=a+1;b<D.feats.length;b++)if(!D.feats[a].d&&!D.feats[b].d){const r=corr(D.X[D.feats[a].k],D.X[D.feats[b].k]);if(r>.95)dup.push([D.feats[a].n,D.feats[b].n,r])}
+  add('copies',!dup.length,'m',dup.length?`${dup.length} pairs of traits are near copies (correlation ${dup[0][2].toFixed(3)}).`:'No two traits say the same thing.');
+  const small=g.filter(x=>x.s*R.bau<30);
+  add('size',g.length>0&&!small.length,'b',g.length?`Smallest segment has ${Math.min(...g.map(x=>x.s)).toLocaleString('en')} people.`:'No segment survived.');
+  const un=g.filter(x=>!x.ok);
+  add('waves',g.length>0&&!un.length,'b',un.length?`${un.length} of ${g.length} rules rise above the base rate in at least one mailing.`:`All ${g.length} rules stay below ${pc(R.bau)} in all three mailings.`+(R.dropped?` ${R.dropped} unstable rules were dropped.`:''));
+  const five=R.drv.slice(0,5).map(d=>d.a),hit=top&&top.c.some(a=>five.includes(a));
+  add('drv',!!hit,'m',hit?`The top rule uses ${R.D.feats[top.c.find(a=>five.includes(a))].n.toLowerCase()}, one of the five strongest drivers.`:'The top rule uses none of the five strongest drivers.');
+  const real=top?top.rate/R.bau:0;
+  add('report',top&&Math.abs(R.rep.lift-real)<.005,'m',top?`Report says ${R.rep.lift.toFixed(2)}×. Table says ${pc(top.rate)} ÷ ${pc(R.bau)} = ${real.toFixed(2)}×.`:'Nothing to compare.');
+  if(g.length>1){const a=member(D,g[0]),b=member(D,g[1]);let u=0;for(let i=0;i<N;i++)if(a(i)||b(i))u++;R.union=u;add('overlap',true,'m',`The top two hold ${u.toLocaleString('en')} different people, not ${(g[0].s+g[1].s).toLocaleString('en')}.`)}else add('overlap',true,'m','Only one segment, so nothing overlaps.');
+  if(top){let lost=R.segs.length>1?0:top.r;if(R.segs.length>1){const a=member(D,g[0]),b=member(D,g[1]);for(const i of R.pos)if(a(i)||b(i))lost++}add('cost',true,'m',`Skipping the top two would also lose about ${lost} replies.`)}else add('cost',true,'m','Nothing to skip.');
+  const r=rng(R.seed+99),K=100;let beat=0;const s=new Uint32Array(R.pos.length);
+  for(let k=0;k<K;k++){const seen=new Set();while(seen.size<s.length)seen.add(r()*N|0);let i=0;for(const v of seen)s[i++]=v;if(search(D,s,0)>=R.best)beat++}
+  R.beat=beat;add('luck',beat<5,'b',`Replies were shuffled ${K} times. Random data matched the best rule ${beat} ${beat===1?'time':'times'}.`);
+  R.checks=c;return`${c.filter(x=>x.ok).length} of 11 passed`}
+};
+/*END*/
+</script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),pc=x=>(100*x).toFixed(2)+'%';
+const FA=[['none','Nothing','A clean run. The two planted groups should be found, and only the human sign-off should be left.'],
+['leak','A leaked column','"Application status" is left in the data. It is only filled in after someone replies, so using it is cheating.'],
+['codes','Missing codes left in','The data uses 997, 998 and 999 for "unknown". Here they are treated as real numbers.'],
+['copies','Duplicate traits','Credit scores from three bureaus are all included, so one signal counts three times.'],
+['unstable','A pattern that flips','One group stays quiet for two mailings, then replies more than average in the third.'],
+['typo','A wrong number in the report','The tables are right, but the written report halves the lift.'],
+['noise','No real pattern','Replies are pure chance. The search will still return its best rules, because it always does.']];
+const FIX={leak:'Ban the column and run again',codes:'Mark the codes as missing and run again',copies:'Keep one bureau and run again',unstable:'Drop unstable rules and run again',typo:'Correct the report and run again'};
+const ST=[['spec','Run spec'],['cuts','Single traits'],['combos','Combinations'],['waves','Every mailing'],['drivers','Drivers'],['review','Review']];
+const TT=[['base','Base rate','A wrong or shifting definition of "replied"','Recounts replies and compares'],['leak','Leakage','Traits only known after the outcome','Any value where over 90% replied'],['codes','Missing codes','"Unknown" treated as a real number','Values above the allowed maximum'],['copies','Duplicate traits','One signal counted several times','Correlation above 0.95'],['size','Segment size','Rules resting on a handful of people','At least 1% of people and 30 expected replies'],['waves','Stability','A pattern from one lucky mailing','Below the base rate in all three'],['drv','Driver agreement','Rules the wider model does not support','Top rule uses a top-five driver'],['report','Report matches tables','Numbers changed on the way to the slides','Recalculates the lift'],['overlap','Overlap','Counting the same people twice','Counts unique people in the top two'],['cost','Replies lost','Reporting savings and hiding the cost','States the replies given up'],['luck','Better than chance','A search that always finds something','Beats at least 95 of 100 shuffles'],['fair','Fair lending','Rules that stand in for age, race or place','Always needs a person']];
+$('tt').innerHTML=TT.map(t=>`<tr><td data-l="Test">${t[1]}</td><td data-l="Catches">${t[2]}</td><td data-l="Decides">${t[3]}</td></tr>`).join('');
+let st={fault:'none',seed:21,signed:false},log=[],R,busy=false,last=null;
+$('chips').innerHTML=FA.map(f=>`<label><input type="radio" name="fault" id="f-${f[0]}" value="${f[0]}"><span>${f[1]}</span></label>`).join('');
+const why=()=>{$('why').textContent=FA.find(f=>f[0]===st.fault)[2];$('f-'+st.fault).checked=true};
+const stages=(k,done={})=>$('stages').innerHTML=ST.map(([id,n],i)=>`<li class="${done[id]?'done':i===k?'now':''}"><b>${n}</b>${esc(done[id]||(i===k?'Working…':'Waiting'))}</li>`).join('');
+function verdict(){const f=R.checks.filter(c=>!c.ok);if(f.some(c=>c.sev==='b'))return'Reject';return f.length||!st.signed?'Approve with changes':'Approve'}
+function show(){
+  const v=verdict(),f=R.checks.filter(c=>!c.ok);
+  $('verdict').textContent=v;$('verdict').className=v==='Reject'?'bad':'';
+  $('vsub').textContent=v==='Approve'?'Every check passed and a person has signed off.':f.length?(R.fault==='noise'&&f.some(c=>c.id==='luck')?'The rules look convincing, but random data does as well. The right move is to stop here.':`${f.length===1?'One check':f.length+' checks'} failed. The reason is listed below.`):'The numbers hold up. A fair-lending review is still needed before anyone uses this.';
+  $('fix').hidden=!(f.length&&FIX[R.fault]&&!R.drop);$('fix').textContent=FIX[R.fault]||'';
+  const all=[...R.checks,{id:'fair',ok:st.signed,flag:1,ev:st.signed?'Signed off by a person.':'Needs a person. Software cannot clear this.'}].sort((a,b)=>(a.ok-b.ok)||((a.flag||0)-(b.flag||0)));
+  $('chk').innerHTML=all.map(c=>`<li class="${c.ok?'':c.flag?'flag':'fail'}"><em>${c.ok?'Pass':c.flag?'Waiting':'Fail'}</em><div>${TT.find(t=>t[0]===c.id)[1]}<small>${esc(c.ev)}</small></div></li>`).join('');
+  const mx=Math.max(R.bau*1.25,...R.segs.flatMap(g=>g.w))*1.06,p=x=>(100*x/mx).toFixed(1);
+  $('segt').textContent=`${R.segs.length} segments that rarely reply`;
+  $('key').textContent=`Large dot: overall response rate. Small dots: each of the three mailings. White line: base rate, ${pc(R.bau)}.`;
+  $('segs').innerHTML=R.segs.map(g=>`<div class="seg"><p>${esc(g.name)}</p><small>${g.s.toLocaleString('en')} people, ${pc(g.rate)} reply, ${g.lift.toFixed(2)}× base rate</small><div class="track" role="img" aria-label="${WAVES.map((w,i)=>w+' '+pc(g.w[i])).join(', ')}">${g.w.map((x,i)=>`<i style="left:${p(x)}%" title="${WAVES[i]} ${pc(x)}"></i>`).join('')}<i class="o" style="left:${p(g.rate)}%"></i><u style="left:${p(R.bau)}%"></u></div></div>`).join('');
+  if(log[0])log[0].v=v;
+  $('log').innerHTML=log.map(l=>`<tr><td data-l="Run">${l.n}</td><td data-l="Fault">${esc(l.f)}</td><td data-l="Base rate">${l.b}</td><td data-l="Best lift">${l.l}</td><td data-l="Last run">${l.d}</td><td data-l="Verdict">${l.v}</td></tr>`).join('');
+}
+const tick=ms=>new Promise(r=>setTimeout(r,ms));
+async function run(drop,slow=true){
+  if(busy)return;busy=true;$('run').disabled=$('seed').disabled=$('fix').disabled=true;
+  const q={seed:st.seed,fault:st.fault,drop},done={},pace=slow&&!matchMedia('(prefers-reduced-motion:reduce)').matches?350:0;
+  try{for(let i=0;i<ST.length;i++){stages(i,done);await tick(pace+15);done[ST[i][0]]=S[ST[i][0]](q)}
+  stages(-1,done);R=q;
+  const sig=R.segs.map(g=>g.name),same=last?sig.filter(s=>last.includes(s)).length:0;
+  log.unshift({n:(log[0]?.n||0)+1,f:FA.find(f=>f[0]===st.fault)[1]+(drop?', unstable rules dropped':''),b:pc(R.bau),l:R.segs[0]?R.segs[0].lift.toFixed(2)+'×':'none',d:last?`${same} of ${sig.length} rules the same`:'First run',v:''});log=log.slice(0,8);last=sig;show()}
+  finally{busy=false;$('run').disabled=$('seed').disabled=$('fix').disabled=false;why()}
+}
+$('chips').onchange=e=>{st.fault=e.target.value;why();run()};
+$('run').onclick=()=>run();
+$('seed').onclick=()=>{st.seed=1+Math.random()*1e6|0;run()};
+$('fix').onclick=()=>{if(R.fault==='unstable'){st.fault='unstable';run(true)}else{st.fault='none';run()}};
+$('signed').onchange=e=>{st.signed=e.target.checked;if(R&&!busy)show()};
+const start=d=>{if(d&&d.fault)st=d;$('signed').checked=st.signed;why();run(false,false)};
+const h=window.claude?.hot;h?.snapshot?.(()=>st);h?.ready?h.ready(start):start(h?.data);
+}</script>
+</body></html>
