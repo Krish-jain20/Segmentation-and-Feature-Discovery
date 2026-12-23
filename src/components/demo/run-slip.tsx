@@ -6,14 +6,16 @@ import { STAGES } from "@engine";
 import { useRun } from "@/components/run-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { STAGE_NAMES, verdictLine } from "@/lib/result";
+import { download } from "@/lib/own/download";
+import { STAGE_NAMES } from "@/lib/result";
 import { cn } from "@/lib/utils";
 import { Stamp } from "./stamp";
 
 /** The counter slip: six stages fill in, then the verdict is stamped below the tear line. */
 export function RunSlip() {
-  const { result, summaries, running, failedToRun, verdict, signedOff, setSignedOff, fix, applyFix, log } = useRun();
-  const failed = result.checks.some((c) => !c.passed);
+  const { mode, own, view, summaries, running, problem, verdict, line, signedOff, setSignedOff, fix, log } = useRun();
+  const failed = !view?.segments.length || view.checks.some((c) => c.status === "fail");
+  const names = mode === "own" ? { ...STAGE_NAMES, waves: "Recheck each period" } : STAGE_NAMES;
   const active = running ? STAGES.find((id) => !summaries[id]) : undefined;
 
   return (
@@ -28,7 +30,7 @@ export function RunSlip() {
           return (
             <li key={id} className="relative flex items-baseline justify-between gap-4 py-[0.4rem]">
               <span className={cn("whitespace-nowrap transition-colors duration-300", !summary && id !== active && "text-ink-2")}>
-                {STAGE_NAMES[id]}
+                {names[id]}
               </span>
               <span className="grid overflow-hidden text-right text-[0.9375rem] text-ink-2">
                 <AnimatePresence initial={false}>
@@ -63,7 +65,7 @@ export function RunSlip() {
       <div className="flex grow flex-col px-6 pt-8 pb-4">
         <div className="min-h-[5.25rem]">
           <AnimatePresence initial={false} mode="wait">
-            {running ? (
+            {running || !verdict ? (
               <m.p
                 key="reading"
                 className="w-fit rounded-lg border-2 border-dashed border-ink/25 px-5 py-4 text-ink-2"
@@ -76,7 +78,7 @@ export function RunSlip() {
               </m.p>
             ) : (
               <m.div
-                key={`${log[0].n} ${verdict}`}
+                key={`${mode} ${log[0].n} ${verdict}`}
                 className="w-fit"
                 initial={{ scale: 1.7, opacity: 0, rotate: -9 }}
                 animate={{ scale: 1, opacity: 1, rotate: 0 }}
@@ -89,25 +91,32 @@ export function RunSlip() {
           </AnimatePresence>
         </div>
         <p className={cn("mt-4 text-lg leading-snug text-pretty transition-opacity duration-300", running && "opacity-0")}>
-          {verdictLine(result, verdict)}
+          {line}
         </p>
         {fix && !running && (
           <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
-            <Button onClick={applyFix} className="mt-4 h-auto w-full py-3 whitespace-normal">
+            <Button onClick={fix.apply} className="mt-4 h-auto w-full py-3 whitespace-normal [overflow-wrap:anywhere]">
               {fix.label}
             </Button>
           </m.div>
         )}
-        {failedToRun && <p className="mt-3 text-red">That run stopped before it finished. Press Run the pipeline to try again.</p>}
+        {mode === "own" && own.view && !running && (
+          <Button variant="outline" onClick={() => download(own.view!, own.fileName!, verdict!, line)} className="mt-2.5 w-full">
+            Download the report
+          </Button>
+        )}
+        {problem && <p role="alert" className="mt-3 text-red">{problem}</p>}
         <p role="status" className="sr-only">
-          {running ? "" : `Verdict: ${verdict}. ${verdictLine(result, verdict)}`}
+          {running || !verdict ? "" : `Verdict: ${verdict}. ${line}`}
         </p>
+        {view && (
         <div className="mt-auto pt-5">
           <label className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-rule pt-3 leading-snug">
             <Checkbox checked={signedOff} onCheckedChange={(v) => setSignedOff(v === true)} />
             <span className="text-balance">A person has signed off the fair-lending review</span>
           </label>
         </div>
+        )}
       </div>
     </section>
   );

@@ -115,7 +115,7 @@ export function Problem() {
           </Button>
         </div>
         <p className="mt-4 max-w-[56ch] text-sm leading-normal text-pretty text-ink-2">
-          Each press draws a hundred made-up people at your last run’s base rate, {percent(result.baseRate)}.
+          Each press draws a hundred made-up people at the example’s base rate, {percent(result.baseRate)}.
         </p>
       </div>
     </section>

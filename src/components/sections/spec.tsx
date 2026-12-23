@@ -3,10 +3,12 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
+import { useRun } from "@/components/run-provider";
+import type { OwnSpec } from "@/lib/own/types";
 import { cn } from "@/lib/utils";
 import { Heading } from "./heading";
 
-const LINES = [
+const EXAMPLE = [
   {
     code: `"target": { "from_notnull": "APPLICATION_ID" }`,
     says: "What counts as a reply. Here, anyone who has an application ID.",
@@ -21,8 +23,38 @@ const LINES = [
   { code: `"min_segment_pct": 1.0`, says: "The smallest group worth reporting, as a share of everyone." },
 ];
 
+/** The settings the visitor chose for their own file, written the same way. */
+function linesFor(spec: OwnSpec) {
+  const q = (value: string) => JSON.stringify(value);
+  return [
+    {
+      code: `"target": { ${spec.yes === null ? `"from_notnull": ${q(spec.outcome)}` : `${q(spec.outcome)}: ${q(spec.yes)}`} }`,
+      says: spec.yes === null ? `What counts as a yes. Here, anyone with something in “${spec.outcome}”.` : `What counts as a yes. Here, “${spec.outcome}” has to be “${spec.yes}”.`,
+    },
+    {
+      code: `"direction": "${spec.direction === "low" ? "least likely" : "most likely"}"`,
+      says: `Which way to look. You asked for the people ${spec.direction === "low" ? "least" : "most"} likely to be a yes.`,
+    },
+    {
+      code: `"exclude_columns": [${spec.banned.map(q).join(", ")}]`,
+      says: spec.banned.length ? "Columns you banned, so no rule can use them." : "Columns to ban. You haven’t banned any.",
+    },
+    {
+      code: `"time_column": ${spec.date === null ? "null" : q(spec.date)}`,
+      says: spec.date === null ? "How to tell one period from the next. Without a date column, rules can’t be rechecked over time." : "How to tell one period from the next, so every rule can be checked in each.",
+    },
+    {
+      code: `"missing_sentinels": [${spec.missing.join(", ")}]`,
+      says: spec.missing.length ? "Numbers that really mean “unknown” in your file. They are treated as missing." : "Numbers that really mean “unknown”. Your file has none.",
+    },
+    { code: `"min_segment_pct": ${spec.minPercent.toFixed(1)}`, says: "The smallest group worth reporting, as a share of everyone." },
+  ];
+}
+
 export function Spec() {
   const [active, setActive] = useState(0);
+  const { mode, own } = useRun();
+  const LINES = mode === "own" && own.view ? linesFor(own.view.spec) : EXAMPLE;
   return (
     <section id="spec" className="shell grid items-center gap-x-16 gap-y-10 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:pb-36">
       <div>
@@ -67,7 +99,7 @@ export function Spec() {
         <div role="status" className="grid min-h-28 overflow-hidden rounded-2xl bg-raised p-5 text-lg leading-snug text-ink">
           <AnimatePresence initial={false}>
             <m.p
-              key={active}
+              key={`${mode} ${active}`}
               className="col-start-1 row-start-1 max-w-[46ch] text-pretty"
               initial={{ opacity: 0, y: 26 }}
               animate={{ opacity: 1, y: 0 }}

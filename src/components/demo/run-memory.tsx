@@ -4,14 +4,16 @@ import ReceiptPrinter from "@/components/third-party/receipt-printer";
 import { useRun } from "@/components/run-provider";
 import { percent, times, whole } from "@/lib/result";
 
-const COLUMNS = ["Run", "Planted fault", "Base rate", "Best lift", "Against last run", "Verdict"];
+const columns = (own: boolean) => ["Run", own ? "What changed" : "Planted fault", "Base rate", own ? "Top lift" : "Best lift", "Against last run", "Verdict"];
 const cell = "py-3 pr-4 align-top max-sm:grid max-sm:grid-cols-[8.5rem_minmax(0,1fr)] max-sm:py-1 max-sm:pr-0 max-sm:before:text-sm max-sm:before:text-ink-2 max-sm:before:content-[attr(data-label)]";
 
 export function RunMemory() {
-  const { log } = useRun();
+  const { mode, log } = useRun();
+  const own = mode === "own";
   const latest = log[0];
-  const { result } = latest;
-  const failed = result.checks.filter((c) => !c.passed).length;
+  const { view } = latest;
+  const failed = view.checks.filter((c) => c.status === "fail").length;
+  const names = columns(own);
 
   return (
     <section aria-labelledby="memory-title" className="mt-20 grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -25,7 +27,7 @@ export function RunMemory() {
         <table className="mt-5 w-full text-left max-sm:block">
           <thead className="max-sm:sr-only">
             <tr>
-              {COLUMNS.map((c) => (
+              {names.map((c) => (
                 <th key={c} scope="col" className="pr-4 pb-2 text-sm font-normal text-ink-2">
                   {c}
                 </th>
@@ -39,13 +41,13 @@ export function RunMemory() {
                   className="arrive border-t border-rule max-sm:block max-sm:py-3"
                 >
                   <td data-label="Run" className={cell}>{entry.n}</td>
-                  <td data-label="Planted fault" className={cell}>{entry.label}</td>
-                  <td data-label="Base rate" className={`${cell} font-mono text-[0.9375rem]`}>{percent(entry.result.baseRate)}</td>
-                  <td data-label="Best lift" className={`${cell} font-mono text-[0.9375rem]`}>
-                    {entry.result.segments[0] ? times(entry.result.segments[0].lift) : "None"}
+                  <td data-label={names[1]} className={`${cell} [overflow-wrap:anywhere]`}>{entry.label}</td>
+                  <td data-label="Base rate" className={`${cell} font-mono text-[0.9375rem]`}>{percent(entry.view.baseRate)}</td>
+                  <td data-label={names[3]} className={`${cell} font-mono text-[0.9375rem]`}>
+                    {entry.view.segments[0] ? times(entry.view.segments[0].lift) : "None"}
                   </td>
                   <td data-label="Against last run" className={cell}>
-                    {entry.same === null ? "First run" : `${entry.same} of ${entry.result.segments.length} rules the same`}
+                    {entry.same === null ? "First run" : entry.view.segments.length ? `${entry.same} of ${entry.view.segments.length} rules the same` : "No rules to compare"}
                   </td>
                   <td data-label="Verdict" className={cell}>{entry.verdict}</td>
                 </tr>
@@ -53,19 +55,19 @@ export function RunMemory() {
           </tbody>
         </table>
       </div>
-      <ReceiptPrinter key={latest.n} label={`Receipt for run ${latest.n}`} title={`Run ${latest.n}`}>
+      <ReceiptPrinter key={`${mode} ${latest.n}`} label={`Receipt for run ${latest.n}`} title={`Run ${latest.n}`}>
         <div className="px-5 pt-7 pb-8 font-mono text-[0.8125rem] leading-[1.35rem]">
           <p className="font-sans text-base font-medium">Segment Discovery</p>
           <Rule />
-          <Line name="Random seed" value={result.seed} />
-          <Line name="People" value={whole(result.people)} />
-          <Line name="Base rate" value={percent(result.baseRate)} />
-          <Line name="Rules tested" value={whole(result.rulesTested)} />
-          <Line name="Beat chance" value={`${100 - result.shufflesThatMatched} of 100`} />
+          {latest.seed !== undefined && <Line name="Random seed" value={latest.seed} />}
+          <Line name="People" value={whole(view.people)} />
+          <Line name="Base rate" value={percent(view.baseRate)} />
+          <Line name="Rules tested" value={whole(view.rulesTested)} />
+          <Line name="Beat chance" value={view.shuffles ? `${view.shuffles - view.shufflesThatMatched} of ${view.shuffles}` : "Not tested"} />
           <Line name="Checks failed" value={failed} />
           <Rule />
           <p className="font-sans text-base font-medium">{latest.verdict}</p>
-          <p className="mt-1 font-sans text-sm text-[#4a545e]">Made-up records.</p>
+          <p className="mt-1 font-sans text-sm text-[#4a545e]">{own ? "Your file. Nothing was uploaded." : "Made-up records."}</p>
         </div>
       </ReceiptPrinter>
     </section>

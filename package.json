@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test lib/engine.test.mjs src/lib/result.test.ts"
+    "test": "node --test lib/engine.test.mjs src/lib/result.test.ts src/lib/own/own.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/funnel-display": "^5.3.1",

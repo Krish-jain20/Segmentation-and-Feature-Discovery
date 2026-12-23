@@ -2,7 +2,7 @@
 
 A single-page portfolio site by Krish Jain. Plant a mistake, run a data pipeline in the browser, and watch a separate reviewer try to catch it.
 
-All records are made up, and no AI model runs in the page.
+The example records are made up, and no AI model runs in the page. Visitors can also try a CSV of their own. It is read inside the browser and never uploaded.
 
 ## Run it
 
@@ -11,7 +11,7 @@ Needs Node 22 or newer.
 ```bash
 npm install
 npm run dev     # http://localhost:3000
-npm test        # engine tests, plus the one count read from its evidence
+npm test        # both engines and the CSV reader
 npm run build   # static site in out/
 ```
 
@@ -21,10 +21,17 @@ npm run build   # static site in out/
 |---|---|
 | `lib/` | The tested pipeline engine. The page reads every number from it |
 | `src/lib/engine.worker.ts` | Runs the engine in a Web Worker |
+| `src/lib/own/` | The engine for a visitor's own CSV: reading, settings, search, checks and report |
+| `src/lib/answers.ts` | The answers under "Ask about this result", filled in from the run |
+| `scripts/make-sample.mjs` | Writes the made-up sample file in `public/` |
 | `src/components/run-provider.tsx` | Run state: stages, verdict, sign-off and run memory |
 | `src/components/demo/` | The live demo. `mail-scene.ts` draws the 3,000 letters |
 | `src/components/sections/` | The rest of the page |
 | `docs/`, `reference/` | The brief this was built from |
+
+## Limits for a visitor's file
+
+CSV only, up to 25 MB, 200,000 rows and 40 traits, with an outcome that has a yes value. Larger searches drop to rules of two traits and fewer shuffles. The search looks for groups above or below the base rate, and shows only those that beat 95% of shuffles.
 
 ## Put it online
 

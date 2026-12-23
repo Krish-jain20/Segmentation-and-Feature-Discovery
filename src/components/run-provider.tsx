@@ -6,45 +6,51 @@ import {
   FAULTS,
   STAGES,
   nextRun,
-  verdict as decide,
   type FaultId,
   type RunOptions,
   type RunResult,
   type StageId,
   type Verdict,
 } from "@engine";
+import type { View } from "@/lib/own/types";
+import { useOwn, type Own } from "@/lib/own/use-own";
+import { decideView, exampleView, ruleName, STAGE_MS, verdictLine, type LogEntry } from "@/lib/result";
 
-const STAGE_MS = 350;
 const LOG_LENGTH = 8;
 
 export type Summaries = Partial<Record<StageId, string>>;
 
-export interface LogEntry {
-  n: number;
-  label: string;
-  result: RunResult;
-  /** Rules shared with the run before. Null on the first run. */
-  same: number | null;
-  verdict: Verdict;
-}
+export type Mode = "example" | "own";
 
-interface RunState {
-  fault: FaultId;
+/** One run as the slip, the checks and the log see it, whichever data it came from. */
+interface Desk {
   running: boolean;
-  failedToRun: boolean;
-  /** The last finished run. It stays on screen while the next one works. */
-  result: RunResult;
+  /** The last finished run. It stays on screen while the next one works. Null until a file has been run. */
+  view: View | null;
   summaries: Summaries;
   signedOff: boolean;
-  verdict: Verdict;
-  log: LogEntry[];
-  /** What the fix button would run, or null when there is nothing to fix. */
-  fix: { label: string; options: RunOptions } | null;
   setSignedOff: (value: boolean) => void;
+  verdict: Verdict | null;
+  line: string;
+  log: LogEntry[];
+  /** What the fix button would do, or null when there is nothing to fix. */
+  fix: { label: string; apply: () => void } | null;
+  problem: string | null;
+}
+
+interface RunState extends Desk {
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  /** The newest finished run, for the sections further down. Falls back to the example. */
+  latest: View;
+  latestSignedOff: boolean;
+  own: Own;
+  fault: FaultId;
+  /** The example's own result. */
+  result: RunResult;
   choose: (fault: FaultId) => void;
   rerun: () => void;
   newData: () => void;
-  applyFix: () => void;
 }
 
 const RunContext = createContext<RunState | null>(null);
@@ -71,13 +77,17 @@ export function RunProvider({
   const [running, setRunning] = useState(false);
   const [failedToRun, setFailedToRun] = useState(false);
   const [signedOff, setSignedOff] = useState(false);
-  const [log, setLog] = useState<LogEntry[]>([
+  const [mode, setMode] = useState<Mode>("example");
+  const own = useOwn();
+  const example = useMemo(() => exampleView(result), [result]);
+  const [log, setLog] = useState<LogEntry[]>(() => [
     {
       n: 1,
       label: labelFor(initial.result, false),
-      result: initial.result,
+      seed: initial.result.seed,
+      view: example,
       same: null,
-      verdict: decide(initial.result, false),
+      verdict: decideView(example, false),
     },
   ]);
   const seed = useRef(initial.result.seed);
@@ -115,18 +125,20 @@ export function RunProvider({
         current.terminate();
         setResult(data.result);
         setRunning(false);
+        const view = exampleView(data.result);
         setLog((entries) => {
-          const names = data.result.segments.map((s) => s.name);
-          const before = entries[0].result.segments.map((s) => s.name);
+          const names = view.segments.map(ruleName);
+          const before = entries[0].view.segments.map(ruleName);
           const entry: LogEntry = {
             n: entries[0].n + 1,
             label: labelFor(data.result, options.dropUnstable ?? false),
-            result: data.result,
+            seed: data.result.seed,
+            view,
             same: names.filter((name) => before.includes(name)).length,
-            verdict: decide(data.result, signed.current),
+            verdict: decideView(view, signed.current),
           };
           const [last, ...older] = entries;
-          return [entry, { ...last, verdict: decide(last.result, signed.current) }, ...older].slice(0, LOG_LENGTH);
+          return [entry, { ...last, verdict: decideView(last.view, signed.current) }, ...older].slice(0, LOG_LENGTH);
         });
       });
     };
@@ -138,33 +150,57 @@ export function RunProvider({
     current.postMessage(options);
   }, []);
 
-  const verdict = decide(result, signedOff);
-
   const value = useMemo<RunState>(() => {
+    const verdict = decideView(example, signedOff);
     const next = result.checks.some((c) => !c.passed) ? nextRun(result) : null;
     const label = FAULTS.find((f) => f.id === result.fault)!.fix;
-    const fix = next && label ? { label, options: next } : null;
+    const desk: Desk =
+      mode === "example"
+        ? {
+            running,
+            view: example,
+            summaries,
+            signedOff,
+            setSignedOff,
+            verdict,
+            line: verdictLine(example, verdict, result.fault),
+            // Only the latest run can still change its verdict.
+            log: log.map((entry, i) => (i === 0 ? { ...entry, verdict } : entry)),
+            fix: next && label ? { label, apply: () => run(next) } : null,
+            problem: failedToRun ? "That run stopped before it finished. Press Run the pipeline to try again." : null,
+          }
+        : {
+            running: own.running,
+            view: own.view,
+            summaries: own.summaries,
+            signedOff: own.signedOff,
+            setSignedOff: own.setSignedOff,
+            verdict: own.verdict,
+            line: own.view && own.verdict ? verdictLine(own.view, own.verdict) : "",
+            log: own.log,
+            fix: own.view?.fix ? { label: own.view.fix.label, apply: () => own.run({ ...own.view!.spec, ...own.view!.fix!.change }) } : null,
+            problem: own.profile ? own.problem : null,
+          };
     return {
+      ...desk,
+      mode,
+      setMode,
+      latest: desk.view ?? example,
+      latestSignedOff: desk.view ? desk.signedOff : signedOff,
+      own,
       fault,
-      running,
-      failedToRun,
       result,
-      summaries,
-      signedOff,
-      verdict,
-      // Only the latest run can still change its verdict.
-      log: log.map((entry, i) => (i === 0 ? { ...entry, verdict: decide(entry.result, signedOff) } : entry)),
-      fix,
-      setSignedOff,
-      choose: (id) => run({ seed: seed.current, fault: id }),
+      choose: (id) => {
+        setMode("example");
+        run({ seed: seed.current, fault: id });
+      },
       rerun: () => run({ seed: seed.current, fault }),
       newData: () => {
         seed.current = 1 + Math.floor(Math.random() * 1e6);
         run({ seed: seed.current, fault });
       },
-      applyFix: () => fix && run(fix.options),
     };
-  }, [fault, running, failedToRun, result, summaries, signedOff, verdict, log, run]);
+  }, [mode, own, example, fault, running, failedToRun, result, summaries, signedOff, log, run]);
 
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>

@@ -23,6 +23,9 @@ interface Letter {
   delay: number;
   height: number;
   shade: number;
+  /** Part of the group being pointed out, and how far it has risen, 0 to 1. */
+  shown: boolean;
+  up: number;
   /** Place along the row in this frame. */
   at: number;
   t: number;
@@ -35,6 +38,8 @@ const NARROW: Geometry = { step: [0.52, 0.4], row: [46, -27], face: [41, -24], h
 const SORT_MS = 1200;
 const UNSORT_MS = 450;
 const SWEEP_MS = 850;
+const FILL_MS = 1500;
+const CLEAR_MS = 550;
 const SHADES = 12;
 
 const shades = (make: (t: number) => string) => Array.from({ length: SHADES }, (_, i) => make(i / (SHADES - 1)));
@@ -69,16 +74,22 @@ export class MailScene {
   private pointer: { row: number; at: number } | null = null;
   private hover = { row: 0, at: 0, strength: 0 };
 
+  /** 0 is an empty floor, 1 has every letter in place. */
+  private fill = 1;
+  private fillTarget = 1;
+  private delivery: { total: number; skip: number | null } | null = null;
+
   private frame = 0;
   private last = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private total: number,
-    skip: number,
+    skip: number | null,
     private still: boolean,
   ) {
-    this.deal(skip);
+    this.deal(skip ?? 0);
+    if (skip === null) this.sort = this.sortTarget = 0;
   }
 
   /** Choose which letters leave each row, spread evenly but not regularly. */
@@ -109,6 +120,8 @@ export class MailScene {
           delay: leaves ? scatter(key, 3) * 0.4 : 0.15,
           height: 0.9 + 0.1 * scatter(key, 1) + (scatter(key, 5) > 0.985 ? 0.14 : 0),
           shade: Math.floor(scatter(key, 2) * SHADES),
+          shown: false,
+          up: 0,
           at: 0,
           t: 1,
         });
@@ -134,6 +147,10 @@ export class MailScene {
   /** Slide the chosen letters out. Pass replay to run it from the pile again. */
   finish(skip: number, replay = false) {
     this.sweeping = false;
+    if (this.delivery) {
+      this.delivery.skip = skip;
+      return;
+    }
     if (this.still) {
       this.deal(skip);
       this.sort = this.sortTarget = 1;
@@ -144,6 +161,38 @@ export class MailScene {
     this.pending = skip;
     this.sortTarget = 0;
     this.wake();
+  }
+
+  /** Clear the floor, then post a different pile of letters onto it. A null skip leaves them unsorted. */
+  replace(total: number, skip: number | null) {
+    this.sweeping = false;
+    this.pending = null;
+    if (this.still) {
+      this.total = total;
+      this.deal(skip ?? 0);
+      this.sort = this.sortTarget = skip === null ? 0 : 1;
+      this.draw();
+      return;
+    }
+    this.delivery = { total, skip };
+    this.fillTarget = 0;
+    this.wake();
+  }
+
+  /** Raise one group. Its letters are the first or last of the sorted tray, or a block from the other tray. */
+  show(group: { fromSkip: number; fromMail: number; end: boolean } | null) {
+    const pick = (skip: boolean, count: number, end: boolean) => {
+      const letters = this.rows.flat().filter((l) => l.skip === skip).sort((a, b) => a.sorted - b.sorted);
+      return new Set(count <= 0 ? [] : end ? letters.slice(-count) : letters.slice(0, count));
+    };
+    const skip = group && pick(true, group.fromSkip, group.end);
+    const mail = group && pick(false, group.fromMail, true);
+    for (const l of this.rows.flat()) {
+      l.shown = Boolean(skip?.has(l) || mail?.has(l));
+      if (this.still) l.up = l.shown ? 1 : 0;
+    }
+    if (this.still) this.draw();
+    else this.wake();
   }
 
   point(x: number, y: number) {
@@ -178,13 +227,37 @@ export class MailScene {
     this.last = now;
     this.frame = 0;
 
-    if (this.sort > this.sortTarget) this.sort = Math.max(0, this.sort - dt / UNSORT_MS);
-    else if (this.sort < this.sortTarget) this.sort = Math.min(1, this.sort + dt / SORT_MS);
+    if (this.fill > this.fillTarget) this.fill = Math.max(0, this.fill - dt / CLEAR_MS);
+    else if (this.fill < this.fillTarget) this.fill = Math.min(1, this.fill + dt / FILL_MS);
+    if (this.fill === 0 && this.delivery) {
+      this.total = this.delivery.total;
+      this.deal(this.delivery.skip ?? 0);
+      this.sort = 0;
+      this.sortTarget = this.delivery.skip === null ? 0 : 1;
+      this.fillTarget = this.total > 0 ? 1 : 0;
+      this.delivery = null;
+    }
+
+    // Letters only sort themselves once they have all landed.
+    if (this.fill === 1) {
+      if (this.sort > this.sortTarget) this.sort = Math.max(0, this.sort - dt / UNSORT_MS);
+      else if (this.sort < this.sortTarget) this.sort = Math.min(1, this.sort + dt / SORT_MS);
+    }
     if (this.sort === 0 && this.pending !== null) {
       this.deal(this.pending);
       this.pending = null;
       this.sortTarget = 1;
     }
+
+    let rising = false;
+    for (const row of this.rows)
+      for (const l of row) {
+        const to = l.shown ? 1 : 0;
+        if (l.up === to) continue;
+        l.up += (to - l.up) * (1 - Math.exp(-dt / 90));
+        if (Math.abs(to - l.up) < 0.01) l.up = to;
+        rising = true;
+      }
 
     this.sweep = (this.sweep + dt / SWEEP_MS) % 1;
     this.sweepStrength += ((this.sweeping ? 1 : 0) - this.sweepStrength) * (1 - Math.exp(-dt / 90));
@@ -204,17 +277,22 @@ export class MailScene {
     const hoverMoving = this.pointer
       ? h.strength < 0.99 || Math.abs(this.pointer.at - h.at) > 0.5 || Math.abs(this.pointer.row - h.row) > 0.01
       : h.strength > 0;
-    if (this.sort !== this.sortTarget || this.pending !== null || this.sweepStrength > 0 || hoverMoving) {
+    if (rising || this.fill !== this.fillTarget || this.delivery || this.sort !== this.sortTarget || this.pending !== null || this.sweepStrength > 0 || hoverMoving) {
       this.frame = requestAnimationFrame(this.tick);
     }
   };
+
+  /** An empty floor keeps the size of a full one. */
+  private pileLength() {
+    return Math.ceil((this.total || 3000) / ROWS);
+  }
 
   /** Fits both trays to the canvas. The total length never changes, so the scale does not either. */
   private view() {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
     const g = width < 560 ? NARROW : WIDE;
-    const length = Math.ceil(this.total / ROWS) + g.gap;
+    const length = this.pileLength() + g.gap;
     const right = g.step[0] * length + g.row[0] * ROWS + 22;
     const top = g.row[1] * ROWS - g.height - 16;
     const bottom = g.step[1] * length + 14;
@@ -257,10 +335,10 @@ export class MailScene {
     ctx.clearRect(0, 0, w, h);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, originX * dpr * scale, originY * dpr * scale);
 
-    const pileLength = Math.ceil(this.total / ROWS);
+    const pileLength = this.pileLength();
     const s = easeInOut(this.sort);
     ctx.fillStyle = "#2b333b";
-    this.tray(ctx, g, 0, pileLength + (this.mailLength - pileLength) * s);
+    this.tray(ctx, g, 0, pileLength + ((this.total ? this.mailLength : pileLength) - pileLength) * s);
     if (this.skip > 0 && s > 0) {
       ctx.globalAlpha = s;
       this.tray(ctx, g, this.mailLength + g.gap, this.skipLength);
@@ -284,7 +362,10 @@ export class MailScene {
 
       for (let i = 0; i < ordered.length; i++) {
         const l = ordered[i];
-        let lift = 0;
+        // Letters land from the front of the tray to the back.
+        const landed = this.fill === 1 ? 1 : clamp((this.fill - (i / ordered.length) * 0.7 - r * 0.02) / 0.22);
+        if (landed === 0) continue;
+        let lift = (1 - landed) ** 2 * g.height * 5 + l.up * g.height * 0.6;
         if (l.skip && l.t > 0 && l.t < 1) lift += Math.sin(Math.PI * l.t) * g.height * 1.5;
         if (this.sweepStrength > 0) lift += Math.exp(-(((l.at - wave + r * 14) / 17) ** 2)) * g.height * 0.55 * this.sweepStrength;
         if (hoverRow > 0.02) lift += Math.exp(-(((l.at - this.hover.at) / 15) ** 2)) * g.height * 0.7 * hoverRow;
@@ -293,6 +374,7 @@ export class MailScene {
         const tall = g.height * l.height;
         const x = sx * l.at + g.row[0] * r;
         const y = sy * l.at + g.row[1] * r - lift;
+        if (landed < 1) ctx.globalAlpha = landed;
         ctx.fillStyle = (blue ? SKIP : MAIL)[l.shade];
         ctx.strokeStyle = blue ? "#1d4f91" : "#8d97a1";
         ctx.lineWidth = 0.45;
@@ -314,6 +396,7 @@ export class MailScene {
           ctx.lineTo(x + fx, y + fy - tall);
           ctx.stroke();
         }
+        if (landed < 1) ctx.globalAlpha = 1;
       }
     }
   }
