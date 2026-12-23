@@ -81,16 +81,15 @@ Switch the demo to **Your data** and drop in a CSV, or press **Use the sample fi
 The original project is a set of written instructions for Claude Code, plus small Python tools. Claude plans and explains, and code does the maths. The agent never makes up a statistic: every number is read from a file that a tool wrote.
 
 ```mermaid
-flowchart LR
-    A["Write the<br/>run spec"] --> B["Cut on<br/>one trait"]
-    B --> C["Combine<br/>the traits"]
-    C --> D["Check every<br/>mailing"]
-    D --> E["Rank the<br/>drivers"]
-    E --> F{{"Independent<br/>reviewer"}}
-    F -->|"blocker"| R["Reject"]
-    F -->|"smaller problem,<br/>or no sign-off"| W["Approve with changes"]
+flowchart TB
+    subgraph P["The pipeline does the work"]
+        direction LR
+        A["Write the<br/>run spec"] --> B["Cut on<br/>one trait"] --> C["Combine<br/>the traits"] --> D["Check every<br/>mailing"] --> E["Rank the<br/>drivers"]
+    end
+    P --> F["A separate reviewer<br/>tries to break it"]
+    F -->|"a blocker"| R["Reject"]
+    F -->|"a smaller problem,<br/>or no sign-off yet"| W["Approve with changes"]
     F -->|"all clear, and a<br/>person signs off"| G["Approve"]
-    R -.->|"fix it and run again"| A
 ```
 
 This site is a JavaScript version of that pipeline. Here is what each step does in both.
